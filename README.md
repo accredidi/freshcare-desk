@@ -17,8 +17,10 @@
 |---|---|---|
 | `n8n/wf-1-knowledge-base-load.json` | WF-1 Knowledge Base Load | Зарежда наръчника на FreshBox в `kb_documents` (Gemini embeddings, 3072). |
 | `n8n/wf-2-intake-and-triage.json` | WF-2 Intake and Triage | Приема запитване от формата, проверява го, класифицира го, пише чернова на отговор и го записва в `tickets`. |
+| `n8n/wf-3-approval-and-reply.json` | WF-3 Approval and Reply | Праща отговора на клиента по имейл; при **Waiting for approval** първо иска одобрение от служител (Gmail Send and Wait). |
+| `n8n/wf-err-error-handler.json` | WF-ERR Error Handler | Error Workflow на WF-1, WF-2 и WF-3: записва грешката в `error_log` и праща имейл известие. |
 
-Файловете съдържат само имената на credentials в n8n, без ключове. При импорт в друг n8n трябва да се изберат собствени credentials.
+Файловете съдържат само имената на credentials в n8n, без ключове. При импорт в друг n8n трябва да се изберат собствени credentials, Error Workflow (Settings → Error workflow) и WF-3 в нода **Start Approval and Reply** на WF-2, защото ID-тата са различни.
 
 ### WF-2 Intake and Triage: как минава едно запитване
 
@@ -43,6 +45,47 @@
 | R8 | Всичко останало (или грешка в AI) | Manual review |
 
 Тестове: всичките 10 сценария от Приложение C минават с очаквания резултат, плюс реално запитване от живия сайт.
+
+След като върне номера на сайта, WF-2 пуска **WF-3** във фонов режим (Execute Sub-workflow, без изчакване), така че формата не чака имейлите.
+
+### WF-3 Approval and Reply: имейли и човешко одобрение
+
+Вход: номер на запитване (`ticket_no`). WF-3 чете запитването от `tickets`, така че винаги работи с актуалните данни. Ако номерът не съществува, спира със **Stop and Error** и ясно съобщение.
+
+| Статус на запитването | Какво прави WF-3 | Резултат в `tickets` |
+|---|---|---|
+| Auto-answered (R2, R7) | Праща AI отговора на клиента по имейл | `final_reply` = отговорът, `handled_by` = FreshCare AI (automatic) |
+| Rejected (R5) | Праща отговора с отказа на клиента | `final_reply` = отговорът, `handled_by` = FreshCare AI (automatic) |
+| Waiting for approval (R3, R4, R6) | Gmail **Send and Wait** до служителя с **Custom Form** | според решението (по-долу) |
+| Manual review | Нищо, запитването остава за таблото | без промяна |
+
+Формата за одобрение има три полета: **Decision** (Approve and send / Reject), **Reply text** (попълнен с AI черновата, служителят може да я редактира) и **Comment**.
+
+- **Одобри** → клиентът получава текста от формата, статус **Approved & sent**, `handled_by` = имейлът на служителя, коментарът се добавя към `status_reason`.
+- **Откажи** → на клиента не се праща нищо, статус **Manual review**, коментарът се записва в `status_reason`.
+- **Няма отговор 3 дни** → статус **Manual review**.
+
+Темата на имейла до клиента е на неговия език (BG/DE/EN) и съдържа номера на запитването. Gmail и Supabase нодовете са с **Retry On Fail**. За ръчен тест WF-3 има вход **Manual Test Run**: сменете номера в **Test Ticket Number** и пуснете workflow-а.
+
+### WF-ERR Error Handler: обработка на грешки
+
+- Избран е като **Error Workflow** в настройките на WF-1, WF-2 и WF-3.
+- **Error Trigger** → подготвя данните → записва ред в `error_log` (workflow, нод, съобщение за грешка, URL на изпълнението, време) → праща имейл известие до служителя.
+- Ако самият запис в базата пропадне, имейлът пак се изпраща и казва, че записът не е успял.
+
+Кои грешки се виждат в `error_log`:
+
+| Грешка | Как се хваща |
+|---|---|
+| AI агентът не върне валиден JSON, timeout или недостъпен модел | Retry On Fail (3 опита), после **Continue (using error output)** към **Log AI Error** в WF-2. Грешката се записва в `error_log`, а запитването отива в Manual review (R8). Един лош отговор от AI не спира потока. |
+| Неуспешен запис в базата (напр. `Save Ticket`) | Retry On Fail (3 опита), после изпълнението пада и WF-ERR записва грешката и праща имейл. |
+| Липсващо запитване в WF-3 | **Stop and Error** с ясно съобщение → WF-ERR. |
+| Грешка при изпращане на имейл (Gmail) | Retry On Fail, после WF-ERR. |
+
+Тестове (13.12.2026):
+- WF-3 с FB-T-1005 (R4): одобрено през Gmail формата, клиентът получи имейла, статус Approved & sent.
+- Запитване от живия сайт с FB-30411 (R2): WF-2 → WF-3, автоматичният отговор стигна по имейл до минута.
+- WF-ERR: временен workflow с умишлена грешка (Stop and Error) създаде ред в `error_log` и изпрати имейл известие. Workflow-ът е архивиран след теста.
 
 ---
 
