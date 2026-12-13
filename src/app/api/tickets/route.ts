@@ -40,8 +40,16 @@ export async function POST(request: Request) {
       body: JSON.stringify({ name, email, delivery_no: deliveryNo, message }),
       signal: AbortSignal.timeout(60_000),
     });
-    const data = await res.json().catch(() => ({}));
-    return NextResponse.json(data, { status: res.ok ? 200 : res.status === 422 ? 422 : 502 });
+    const data = (await res.json().catch(() => ({}))) as { ticket_no?: unknown; error?: unknown };
+    // Към браузъра връщаме само нужното, никога суровия отговор на n8n.
+    if (res.ok && typeof data.ticket_no === "string") {
+      return NextResponse.json({ ticket_no: data.ticket_no });
+    }
+    if (res.status === 422) {
+      const error = typeof data.error === "string" ? data.error : "Не намерихме доставка с този номер и имейл.";
+      return NextResponse.json({ error }, { status: 422 });
+    }
+    return NextResponse.json({ error: "Услугата временно не е достъпна." }, { status: 502 });
   } catch {
     return NextResponse.json({ error: "Услугата временно не е достъпна." }, { status: 502 });
   }
