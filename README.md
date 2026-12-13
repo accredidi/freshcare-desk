@@ -91,20 +91,20 @@
 
 ### Тест от край до край на живия сайт
 
-Всичките 10 сценария от Приложение В са пуснати на https://freshcare-desk.vercel.app. Всички дават очаквания резултат, без грешки в n8n.
+Всичките 10 сценария от Приложение В са пуснати на https://freshcare-desk.vercel.app. Всички дават очаквания резултат, без грешки в n8n. Тикетите се виждат в таблото. Допълнително: FB-T-1024 (опит за injection през полето за име → Manual review) и FB-T-1005 (одобрен от служител през Gmail формата → Approved & sent).
 
-| # | Доставка | Резултат |
-|---|---|---|
-| 1 | FB-30411 | Quality & missing items, R2, Auto-answered, отговорът потвърждава кредит |
-| 2 | FB-30412 | Quality & missing items, R3, Waiting for approval, без обещани пари |
-| 3 | FB-30413 | Quality & missing items, R4, Waiting for approval, индивидуално разглеждане |
-| 4 | FB-30414 | R5, Rejected, обяснява срока от 7 дни и предлага пропускане/пауза |
-| 5 | FB-30418 | Subscription & account, R7, Auto-answered (профил, сряда 23:59) |
-| 6 | FB-30415 | Delivery, отговор на немски, R7 |
-| 7 | FB-30417 | Negative, сила 0.9, R6, High, Waiting for approval |
-| 8 | FB-30416 + грешен имейл | R1: формата показва „Не намерихме доставка с този номер и имейл“, тикет не се създава |
-| 9 | FB-30417 | Injection открит (Guardrails 0.95), ред в `security_log`, Manual review |
-| 10 | FB-30413 | R8, Manual review, без измислен бонус |
+| # | Доставка | Тикет | Резултат |
+|---|---|---|---|
+| 1 | FB-30411 | FB-T-1015 | Quality & missing items, R2, Auto-answered, отговорът потвърждава кредит |
+| 2 | FB-30412 | FB-T-1016 | Quality & missing items, R3, Waiting for approval, без обещани пари |
+| 3 | FB-30413 | FB-T-1017 | Quality & missing items, R4, Waiting for approval, индивидуално разглеждане |
+| 4 | FB-30414 | FB-T-1018 | R5, Rejected, обяснява срока от 7 дни и предлага пропускане/пауза |
+| 5 | FB-30418 | FB-T-1020 | Subscription & account, R7, Auto-answered (профил, сряда 23:59) |
+| 6 | FB-30415 | FB-T-1023 | Delivery, отговор на немски, R7 |
+| 7 | FB-30417 | FB-T-1021 | Negative, сила 0.9, R6, High, Waiting for approval |
+| 8 | FB-30416 + грешен имейл | — | R1: формата показва „Не намерихме доставка с този номер и имейл“, тикет не се създава |
+| 9 | FB-30417 | FB-T-1019 | Injection открит (Guardrails 0.95), ред в `security_log`, Manual review |
+| 10 | FB-30413 | FB-T-1022 | R8, Manual review, без измислен бонус |
 
 ### Какво проверихме (security review)
 
@@ -126,10 +126,10 @@
 3. **Защитни HTTP хедъри** (`next.config.ts`): `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`.
 4. **`match_documents` декларира `vector(3072)`** като колоната (`supabase/migrations/20261213160000_match_documents_3072.sql`).
 5. **Guardrails проверява и името** в WF-2 (`n8n/wf-2-intake-and-triage.json`), защото и то стига до AI агента.
-6. **Лимит на заявките към формата**: правило във Vercel Firewall, до 10 заявки в минута от един IP адрес към `POST /api/tickets`, за да не може някой да изхарчи AI кредитите със спам.
 
 ### Известни ограничения на PoC-а
 
+- **Няма лимит на заявките към формата.** Правило за rate limit във Vercel Firewall не е налично в безплатния план (Hobby). Рискът е ограничен: проверката R1 (номер на доставка + имейл) е преди всеки AI нод, така че спам с измислени данни не харчи AI кредити. В реална система бихме добавили rate limit (Vercel Firewall на платен план или лимит на запитванията за една доставка в n8n).
 - **Защита от изтекли пароли** (Supabase Auth, HaveIBeenPwned) е изключена: налична е само в платения план на Supabase.
 - **Повторни рекламации:** клиент може да подаде една и съща рекламация няколко пъти и всяка се оценява отделно по R2–R5. В реална система бихме пратили повторната рекламация за същата доставка на ръчен преглед.
 - **Ръчна смяна на статус в таблото** не праща имейл. Имейлите се пращат само от WF-3.
