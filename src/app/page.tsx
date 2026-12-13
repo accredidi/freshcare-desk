@@ -13,15 +13,21 @@ export default function Home() {
     setBusy(true);
     setError("");
     const f = new FormData(e.currentTarget);
-    const res = await fetch("/api/tickets", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.fromEntries(f)),
-    });
-    const data = await res.json().catch(() => ({}));
-    setBusy(false);
-    if (!res.ok) return setError(data.error ?? "Нещо се обърка. Опитайте пак.");
-    setTicketNo(data.ticket_no ?? "—");
+    try {
+      const res = await fetch("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(f)),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return setError(data.error ?? "Нещо се обърка. Опитайте пак.");
+      setTicketNo(data.ticket_no ?? "—");
+    } catch {
+      // Мрежова грешка: бутонът не трябва да остава „Изпращане…“ завинаги.
+      setError("Няма връзка със сървъра. Проверете интернета и опитайте пак.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
