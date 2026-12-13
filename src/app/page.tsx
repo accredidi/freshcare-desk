@@ -37,6 +37,10 @@ export default function Home() {
         <div className="rounded border border-green-700 bg-green-50 p-4">
           <p className="font-medium">Благодарим! Запитването е получено.</p>
           <p>Номер: <strong>{ticketNo}</strong></p>
+          <p className="mt-2 text-sm">
+            Ще получите отговор по имейл до 1 работен ден (при спешни случаи до 4 работни часа).
+            Работим от понеделник до петък, 09:00–18:00.
+          </p>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-3">

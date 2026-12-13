@@ -1,8 +1,67 @@
 # FreshCare Desk (PoC)
 
-Пълното README ще бъде допълнено във Фаза 7 (предаване).
+**Live:** https://freshcare-desk.vercel.app · **Табло за служители:** https://freshcare-desk.vercel.app/login
 
-## Промени спрямо първоначалния план
+## Какво прави продуктът
+
+FreshCare Desk приема запитванията на клиентите на FreshBox през уеб форма, проверява доставката и с AI определя отдел, настроение и спешност. Пише чернова на отговор само от наръчника за обслужване (RAG) и прилага политиката за рекламации R1–R8 детерминистично от данните в базата. Простите случаи получават автоматичен отговор по имейл, рисковите отиват за одобрение от служител, а екипът вижда всичко в табло на живо.
+
+## Архитектура
+
+```
+Клиент (браузър)
+  └─ форма (Next.js, Vercel) ──POST──> /api/tickets (server-side API route, Vercel)
+                                          └─ n8n webhook WF-2 (Header Auth: X-FreshCare-Secret)
+                                               ├─ R1: проверка на доставката (Supabase deliveries)
+                                               ├─ Guardrails (injection) → security_log
+                                               ├─ Sentiment Analysis + Text Classifier (Claude)
+                                               ├─ правила R6, R2–R5 (Code възел, данни от базата)
+                                               ├─ AI Agent + Supabase Vector Store (RAG върху kb_documents)
+                                               ├─ R7/R8 → запис в tickets → Respond to Webhook (номер)
+                                               └─ WF-3: имейл до клиента / Gmail Send and Wait до служител
+Служител (браузър)
+  └─ /login (Supabase Auth) → /dashboard (RLS + Realtime върху tickets)
+Грешки в WF-1/2/3 → WF-ERR → error_log + имейл известие
+```
+
+| Слой | Технология | Отговорност |
+|---|---|---|
+| Фронтенд | Next.js 16 (App Router), Tailwind, Vercel | Публична форма, вход, табло на живо, API route към n8n |
+| Бизнес логика | n8n Cloud | Проверка на доставката, AI триаж, RAG, правила, човешко одобрение, имейли, грешки |
+| AI модели | Anthropic Claude (Opus 5.5 Guardrails, Sonnet 5.5 сентимент и агент, Haiku 5.5 класификатор), Google `gemini-embedding-2` | Анализ, класификация, чернови, embeddings |
+| Данни | Supabase (Postgres + pgvector, Auth, Realtime) | `deliveries`, `tickets`, `kb_documents`, `staff`, `security_log`, `error_log` |
+
+Схемата е създадена с Claude Code през Supabase MCP. Миграциите са в `supabase/migrations/` (виж `supabase/README.md`).
+
+## Променливи на средата и credentials (само имена)
+
+| Къде | Име | За какво |
+|---|---|---|
+| Vercel / `.env.local` | `NEXT_PUBLIC_SUPABASE_URL` | Адрес на Supabase проекта (публичен) |
+| Vercel / `.env.local` | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable ключ (публичен, защитен от RLS) |
+| Vercel (само сървър) | `N8N_WEBHOOK_URL` | Production URL на WF-2 webhook-а |
+| Vercel (само сървър) | `N8N_WEBHOOK_SECRET` | Стойността на хедъра `X-FreshCare-Secret` |
+| n8n Credentials | `Supabase account` | Supabase API (secret ключ, само в n8n) |
+| n8n Credentials | `Anthropic account` | Claude модели |
+| n8n Credentials | `Google Gemini(PaLM) Api account` | Embeddings |
+| n8n Credentials | `Header Auth account` | Защита на webhook-а на WF-2 |
+| n8n Credentials | `Gmail account` | Имейли до клиенти и заявки за одобрение |
+
+Шаблон: `.env.example`. Ключовете не са в git.
+
+## Как се пуска локално
+
+```bash
+git clone https://github.com/accredidi/freshcare-desk.git
+cd freshcare-desk
+npm install
+cp .env.example .env.local   # попълнете стойностите
+npm run dev                  # http://localhost:3000
+```
+
+За n8n: импортирайте файловете от `n8n/`, изберете своите credentials, задайте WF-ERR като Error Workflow на WF-1/2/3, изберете WF-3 в нода **Start Approval and Reply** на WF-2, пуснете WF-1 веднъж (зарежда наръчника) и публикувайте WF-2, WF-3 и WF-ERR.
+
+## Корекция на плана (промяна спрямо първоначалния план на Claude Code)
 
 ### 1. Размер на вектора в `kb_documents`: 768 → 3072
 
@@ -13,12 +72,12 @@
 
 ## n8n workflows
 
-| Файл | Workflow | Какво прави |
-|---|---|---|
-| `n8n/wf-1-knowledge-base-load.json` | WF-1 Knowledge Base Load | Зарежда наръчника на FreshBox в `kb_documents` (Gemini embeddings, 3072). |
-| `n8n/wf-2-intake-and-triage.json` | WF-2 Intake and Triage | Приема запитване от формата, проверява го, класифицира го, пише чернова на отговор и го записва в `tickets`. |
-| `n8n/wf-3-approval-and-reply.json` | WF-3 Approval and Reply | Праща отговора на клиента по имейл; при **Waiting for approval** първо иска одобрение от служител (Gmail Send and Wait). |
-| `n8n/wf-err-error-handler.json` | WF-ERR Error Handler | Error Workflow на WF-1, WF-2 и WF-3: записва грешката в `error_log` и праща имейл известие. |
+| Файл | Workflow | Тригер | Какво прави |
+|---|---|---|---|
+| `n8n/wf-1-knowledge-base-load.json` | WF-1 Knowledge Base Load | Manual Trigger | Зарежда наръчника на FreshBox в `kb_documents` (Gemini embeddings, 3072). |
+| `n8n/wf-2-intake-and-triage.json` | WF-2 Intake and Triage | Webhook (POST, Header Auth) | Приема запитване от формата, проверява го, класифицира го, пише чернова на отговор и го записва в `tickets`. |
+| `n8n/wf-3-approval-and-reply.json` | WF-3 Approval and Reply | Execute Workflow Trigger (от WF-2) + Manual за тест | Праща отговора на клиента по имейл; при **Waiting for approval** първо иска одобрение от служител (Gmail Send and Wait). |
+| `n8n/wf-err-error-handler.json` | WF-ERR Error Handler | Error Trigger | Error Workflow на WF-1, WF-2 и WF-3: записва грешката в `error_log` и праща имейл известие. |
 
 Файловете съдържат само имената на credentials в n8n, без ключове. При импорт в друг n8n трябва да се изберат собствени credentials, Error Workflow (Settings → Error workflow) и WF-3 в нода **Start Approval and Reply** на WF-2, защото ID-тата са различни.
 
@@ -126,49 +185,25 @@
 3. **Защитни HTTP хедъри** (`next.config.ts`): `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`.
 4. **`match_documents` декларира `vector(3072)`** като колоната (`supabase/migrations/20261213160000_match_documents_3072.sql`).
 5. **Guardrails проверява и името** в WF-2 (`n8n/wf-2-intake-and-triage.json`), защото и то стига до AI агента.
+6. **Таблото показва отворените запитвания по отдел и по спешност**, а спешните (High) са откроени с червена рамка (`src/app/dashboard/ticket-board.tsx`).
+7. **Детайлът показва и AI черновата, и финалния отговор** поотделно.
+8. **Формата показва очакваното време за отговор** след изпращане (до 1 работен ден, спешни до 4 работни часа, по наръчника).
+
+## Ограничения и следващи стъпки
 
 ### Известни ограничения на PoC-а
+
+- **Датите на доставките са фиксирани** спрямо 13.12.2026 (Приложение Б: „днес − N дни“). При тест в по-късен ден дните след доставка се увеличават и сценариите от Приложение В може да дадат друго правило (напр. R4 вместо R2).
+- **Заявките за одобрение** (R3, R4, R6) отиват по Gmail до служителя (собственика на проекта). Пример за одобрен тикет: FB-T-1005 (Approved & sent).
 
 - **Няма лимит на заявките към формата.** Правило за rate limit във Vercel Firewall не е налично в безплатния план (Hobby). Рискът е ограничен: проверката R1 (номер на доставка + имейл) е преди всеки AI нод, така че спам с измислени данни не харчи AI кредити. В реална система бихме добавили rate limit (Vercel Firewall на платен план или лимит на запитванията за една доставка в n8n).
 - **Защита от изтекли пароли** (Supabase Auth, HaveIBeenPwned) е изключена: налична е само в платения план на Supabase.
 - **Повторни рекламации:** клиент може да подаде една и съща рекламация няколко пъти и всяка се оценява отделно по R2–R5. В реална система бихме пратили повторната рекламация за същата доставка на ръчен преглед.
 - **Ръчна смяна на статус в таблото** не праща имейл. Имейлите се пращат само от WF-3.
 
----
+### Следващи стъпки
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-## Getting Started
-
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Rate limit на `/api/tickets` (платен план на Vercel или лимит на запитвания за една доставка в n8n).
+- Повторна рекламация за същата доставка → автоматично на ръчен преглед.
+- Редакция и изпращане на отговора директно от таблото, проследяване на запитването от клиента, снимка към рекламацията (точка 4 от заданието, извън обхвата на PoC-а).
+- Интеграция със системата за абонаменти вместо ръчно попълнената таблица `deliveries`.
