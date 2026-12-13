@@ -24,6 +24,9 @@ export type Ticket = {
 };
 
 const STATUSES = ["New", "Auto-answered", "Waiting for approval", "Approved & sent", "Rejected", "Manual review", "Closed"];
+const OPEN_STATUSES = ["New", "Waiting for approval", "Manual review"];
+const DEPARTMENTS = ["Quality & missing items", "Delivery", "Subscription & account", "Billing & payments", "Other"];
+const URGENCIES = ["High", "Medium", "Low"];
 const URGENCY_COLOR: Record<string, string> = { High: "bg-red-100 text-red-800", Medium: "bg-amber-100 text-amber-800", Low: "bg-green-100 text-green-800" };
 
 export default function TicketBoard({ initial, staffEmail }: { initial: Ticket[]; staffEmail: string }) {
@@ -52,14 +55,13 @@ export default function TicketBoard({ initial, staffEmail }: { initial: Ticket[]
     };
   }, [supabase]);
 
+  // Отворени = чакат действие от служител (New, Waiting for approval, Manual review).
   const stats = useMemo(() => {
-    const today = new Date().toDateString();
-    const count = (s: string) => tickets.filter((t) => t.status === s).length;
+    const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
     return {
-      today: tickets.filter((t) => new Date(t.created_at).toDateString() === today).length,
-      waiting: count("Waiting for approval"),
-      manual: count("Manual review"),
-      auto: count("Auto-answered"),
+      total: open.length,
+      byDepartment: DEPARTMENTS.map((d) => [d, open.filter((t) => (t.department ?? "Other") === d).length] as const),
+      byUrgency: URGENCIES.map((u) => [u, open.filter((t) => t.urgency === u).length] as const),
     };
   }, [tickets]);
 
@@ -88,18 +90,27 @@ export default function TicketBoard({ initial, staffEmail }: { initial: Ticket[]
         </div>
       </header>
 
-      <section className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          ["Днес", stats.today],
-          ["Чакат одобрение", stats.waiting],
-          ["Ръчен преглед", stats.manual],
-          ["Автоматично отговорени", stats.auto],
-        ].map(([label, n]) => (
-          <div key={label} className="rounded border p-3">
-            <div className="text-2xl font-semibold">{n}</div>
-            <div className="text-sm text-zinc-500">{label}</div>
+      <section className="mb-4 grid gap-3 lg:grid-cols-[auto_1fr_auto]">
+        <div className="rounded border p-3">
+          <div className="text-2xl font-semibold">{stats.total}</div>
+          <div className="text-sm text-zinc-500">Отворени запитвания</div>
+        </div>
+        <div className="rounded border p-3">
+          <div className="mb-2 text-sm text-zinc-500">Отворени по отдел</div>
+          <div className="flex flex-wrap gap-2">
+            {stats.byDepartment.map(([d, n]) => (
+              <span key={d} className="rounded bg-zinc-100 px-2 py-1 text-sm">{d}: <b>{n}</b></span>
+            ))}
           </div>
-        ))}
+        </div>
+        <div className="rounded border p-3">
+          <div className="mb-2 text-sm text-zinc-500">Отворени по спешност</div>
+          <div className="flex flex-wrap gap-2">
+            {stats.byUrgency.map(([u, n]) => (
+              <span key={u} className={`rounded px-2 py-1 text-sm ${URGENCY_COLOR[u]}`}>{u}: <b>{n}</b></span>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section className="mb-4 flex flex-wrap gap-2">
@@ -113,14 +124,14 @@ export default function TicketBoard({ initial, staffEmail }: { initial: Ticket[]
         </select>
         <select value={urgency} onChange={(e) => setUrgency(e.target.value)} className="rounded border p-2">
           <option value="">Всяка спешност</option>
-          {["High", "Medium", "Low"].map((u) => <option key={u}>{u}</option>)}
+          {URGENCIES.map((u) => <option key={u}>{u}</option>)}
         </select>
       </section>
 
       {shown.length === 0 && <p className="text-zinc-500">Няма запитвания.</p>}
       <ul className="flex flex-col gap-2">
         {shown.map((t) => (
-          <li key={t.id} className="rounded border">
+          <li key={t.id} className={t.urgency === "High" ? "rounded border-2 border-red-500 bg-red-50" : "rounded border"}>
             <button onClick={() => setOpen(open === t.id ? null : t.id)} className="flex w-full flex-wrap items-center gap-2 p-3 text-left">
               <strong>{t.ticket_no}</strong>
               <span>{t.customer_name}</span>
@@ -136,9 +147,17 @@ export default function TicketBoard({ initial, staffEmail }: { initial: Ticket[]
                 {t.ai_summary && <div><b>AI резюме:</b> {t.ai_summary}</div>}
                 {t.sentiment && <div><b>Настроение:</b> {t.sentiment} {t.sentiment_score != null && `(${t.sentiment_score})`}</div>}
                 {t.status_reason && <div><b>Причина:</b> {t.status_reason}</div>}
-                {(t.final_reply ?? t.ai_draft_reply) && (
-                  <div><b>Отговор:</b><p className="whitespace-pre-wrap">{t.final_reply ?? t.ai_draft_reply}</p></div>
+                {t.ai_draft_reply && (
+                  <div><b>AI чернова:</b><p className="whitespace-pre-wrap">{t.ai_draft_reply}</p></div>
                 )}
+                <div>
+                  <b>Финален отговор:</b>
+                  {t.final_reply ? (
+                    <p className="whitespace-pre-wrap">{t.final_reply}</p>
+                  ) : (
+                    <p className="text-zinc-500">Още не е изпратен.</p>
+                  )}
+                </div>
                 <label className="flex items-center gap-2">
                   Статус:
                   <select value={t.status} onChange={(e) => setTicketStatus(t, e.target.value)} className="rounded border p-1">
