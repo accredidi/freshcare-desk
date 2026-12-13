@@ -1,3 +1,18 @@
+# FreshCare Desk (PoC)
+
+Пълното README ще бъде допълнено във Фаза 7 (предаване).
+
+## Промени спрямо първоначалния план
+
+### 1. Размер на вектора в `kb_documents`: 768 → 3072
+
+- **Какво беше в плана:** колона `embedding vector(768)` с HNSW индекс.
+- **Какво променихме:** за embeddings използваме модела **`gemini-embedding-2`** (Google Gemini), който дава вектори с до 3072 числа. Избрахме пълния размер 3072 за най-добро качество на търсенето в наръчника.
+- **Последствие:** индексите HNSW/IVFFlat в pgvector работят само до 2000 измерения, затова индексът е премахнат. Наръчникът е само няколко десетки парчета, така че точното търсене без индекс е мигновено.
+- **Миграция:** `supabase/migrations/20261213140000_kb_embedding_3072.sql`.
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
