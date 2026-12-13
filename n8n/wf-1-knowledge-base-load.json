@@ -217,7 +217,8 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "mntWTYKMmWuQmG9q"
   },
   "pinData": {},
   "meta": {
