@@ -94,7 +94,7 @@
         432
       ],
       "parameters": {
-        "modelName": "models/gemini-embedding-2"
+        "modelName": "={{ 'models/gemini-embedding-2' }}"
       },
       "credentials": {
         "googlePalmApi": {
