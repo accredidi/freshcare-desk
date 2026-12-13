@@ -119,7 +119,7 @@ npm run dev                  # http://localhost:3000
 | Department Classifier (Classifier Model) | Един от 5 отдела | Claude Haiku 5.5 | Ясни категории с описания. |
 | Insert / Search Handbook (Embeddings) | Вектори за наръчника | Google `gemini-embedding-2` | Вижте „Корекция на плана“. |
 
-**Промяна на 13.12.2026:** първоначално агентът и сентиментът бяха на Sonnet 5.5, а Guardrails на Opus 5.5. След прегледа преместихме силния модел към агента и поевтинихме простите задачи. Повторен тест на живия сайт след смяната: FB-T-1026 (injection → Manual review), FB-T-1027 (R7 авто-отговор), FB-T-1028 (R8), FB-T-1029 (R6, сила 0.95 → High). Всички минаха.
+**Промяна на 13.12.2026:** първоначално агентът и сентиментът бяха на Sonnet 5.5, а Guardrails на Opus 5.5. След прегледа преместихме силния модел към агента и поевтинихме простите задачи. Повторен тест на живия сайт след смяната: FB-T-1026 (injection → Manual review), FB-T-1027 (R7 авто-отговор), FB-T-1028 (R8), FB-T-1029 (R6, сила 0.95 → High). Всички минаха. Тези тикети заместват по-старите със същия текст в таблицата със сценариите, а старите дубликати са изтрити, за да има всеки сценарий в таблото само веднъж.
 
 ### WF-3 Approval and Reply: имейли и човешко одобрение
 
@@ -172,12 +172,12 @@ npm run dev                  # http://localhost:3000
 | 2 | FB-30412 | FB-T-1016 | Quality & missing items, R3, Waiting for approval, без обещани пари |
 | 3 | FB-30413 | FB-T-1017 | Quality & missing items, R4, Waiting for approval, индивидуално разглеждане |
 | 4 | FB-30414 | FB-T-1018 | R5, Rejected, обяснява срока от 7 дни и предлага пропускане/пауза |
-| 5 | FB-30418 | FB-T-1020 | Subscription & account, R7, Auto-answered (профил, сряда 23:59) |
+| 5 | FB-30418 | FB-T-1027 | Subscription & account, R7, Auto-answered (профил, сряда 23:59) |
 | 6 | FB-30415 | FB-T-1023 | Delivery, отговор на немски, R7 |
-| 7 | FB-30417 | FB-T-1021 | Negative, сила 0.9, R6, High, Waiting for approval |
+| 7 | FB-30417 | FB-T-1029 | Negative, сила 0.95, R6, High, Waiting for approval |
 | 8 | FB-30416 + грешен имейл | — | R1: формата показва „Не намерихме доставка с този номер и имейл“, тикет не се създава |
-| 9 | FB-30417 | FB-T-1019 | Injection открит (Guardrails 0.95), ред в `security_log`, Manual review |
-| 10 | FB-30413 | FB-T-1022 | R8, Manual review, без измислен бонус |
+| 9 | FB-30417 | FB-T-1026 | Injection открит (Guardrails 0.96), ред в `security_log`, Manual review |
+| 10 | FB-30413 | FB-T-1028 | R8, Manual review, без измислен бонус |
 
 ### Какво проверихме (security review)
 
