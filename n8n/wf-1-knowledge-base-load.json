@@ -1,0 +1,226 @@
+{
+  "name": "WF-1 Knowledge Base Load",
+  "nodes": [
+    {
+      "id": "fef13b10-9bd2-4049-8e14-431275a812a8",
+      "name": "Manual Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        208
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e90a84df-8474-424f-ad09-76a9b680a8cb",
+      "name": "Delete Old Chunks",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        208
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "delete",
+        "tableId": "kb_documents",
+        "filterType": "string",
+        "filterString": "metadata->>source=eq.freshbox-handbook"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "fhB6n2al2vbqsaFF",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "013ab7c9-f890-4abe-a38c-e0ba90f0c773",
+      "name": "Handbook Sections",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        208
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Appendix A: FreshBox customer service handbook (verbatim), split into its 7 sections.\n// One item per section; the section title is kept in the text and in metadata for better retrieval.\nconst SOURCE = 'freshbox-handbook';\nconst sections = [\n  {\n    \"section\": \"1. Работно време и контакти\",\n    \"text\": \"Обслужването на клиенти работи от понеделник до петък, 09:00–18:00. На запитвания, получени извън работно време, се отговаря в следващия работен ден. Целево време за първи отговор: 1 работен ден; за спешни случаи: 4 работни часа. Телефон: +359 2 000 0101 (измислен). Имейл: hello@freshbox.example.\"\n  },\n  {\n    \"section\": \"2. Доставка\",\n    \"text\": \"Доставяме в София, Пловдив и Варна всеки ден, в двучасов времеви прозорец между 08:00 и 22:00, който клиентът избира в профила си. Доставката е включена в цената на кутията. Продуктите пристигат в термокутия с ледени пакети и остават свежи до 12 часа след доставката, ако кутията не е отваряна. Ако куриерът не завари никого, оставя кутията на мястото, посочено в профила, или се обажда на клиента. Ако кутията не е пристигнала до края на избрания прозорец, клиентът ни пише или се обажда в същия ден с номера на доставката; тогава проверяваме с куриера до 2 часа. Адресът и времевият прозорец се сменят в профила до сряда 23:59 за доставките от следващата седмица.\"\n  },\n  {\n    \"section\": \"3. Абонамент и профил\",\n    \"text\": \"Клиентът може да пропусне седмица, да паузира абонамента до 4 седмици или да смени менюто и броя порции от профила си до сряда 23:59 за следващата седмица. След този срок кутията вече е поръчана от склада и не може да бъде променена или пропусната. Абонаментът може да се прекрати по всяко време от профила, без такса; вече таксуваните кутии се доставят. Новите рецепти за следващата седмица се публикуват всеки четвъртък.\"\n  },\n  {\n    \"section\": \"4. Качество и рекламации\",\n    \"text\": \"Ако продукт липсва, е повреден или развален, клиентът ни пише до 2 дни след датата на доставка, по възможност със снимка. В този срок компенсираме с кредит в профила за стойността на засегнатите рецепти; кредитът се приспада автоматично от следващото плащане. Ако е засегната цялата кутия, екипът може да одобри връщане на сумата по картата до 5–7 работни дни. Сигнали, получени от 3 до 7 дни след доставката, се разглеждат индивидуално от отдела по качество до 3 работни дни. След 7 дни от доставката не приемаме рекламации, защото продуктите са с кратък срок на годност.\"\n  },\n  {\n    \"section\": \"5. Плащания и фактури\",\n    \"text\": \"Картата на клиента се таксува всеки четвъртък за кутията от следващата седмица. Фактура се изпраща автоматично по имейл след всяко плащане. За фирмена фактура името на фирмата и ДДС номерът се въвеждат в профила преди плащането; фактурите не могат да се променят по-късно от 5 дни след датата на плащане. Клиентът може да поиска копие на фактура по всяко време. При неуспешно плащане опитваме отново в петък; ако и вторият опит е неуспешен, кутията за следващата седмица не се изпраща.\"\n  },\n  {\n    \"section\": \"6. Често задавани въпроси\",\n    \"text\": \"Алергени: всичките 14 основни алергена са отбелязани на картата на всяка рецепта и в приложението. Не можем да гарантираме липса на следи от алергени, защото продуктите се пакетират в общ склад.\\n\\nКолко време издържат продуктите: месото и рибата се приготвят до 2 дни след доставката, всички останали продукти – до 4 дни. Точният срок е отбелязан на всеки продукт.\\n\\nМеню Veggie: без месо и риба; може да съдържа яйца и млечни продукти. Веганско меню засега не предлагаме.\\n\\nТермокутия и ледени пакети: термокутията може да се върне на куриера при следващата доставка за повторна употреба. Ледените пакети са нетоксични; гелът се изхвърля с битовите отпадъци, а пликът – при пластмасата.\"\n  },\n  {\n    \"section\": \"7. Тон на комуникация\",\n    \"text\": \"Отговорите са приятелски, кратки (до 150 думи) и на езика на клиента. Обръщаме се към клиента с малкото му име. Никога не обещаваме нещо, което го няма в този наръчник (напр. отстъпки, безплатни кутии или изключения от срока за рекламации). Подпис: „Екипът на FreshBox“.\"\n  }\n];\n\nreturn sections.map(s => ({ json: { source: SOURCE, section: s.section, text: s.section + '\\n\\n' + s.text } }));\n"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "78aebdf2-44ec-4fdd-95e3-aeeb3b2f9527",
+      "name": "Insert into kb_documents",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.4,
+      "position": [
+        704,
+        208
+      ],
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "kb_documents"
+        },
+        "options": {
+          "queryName": "match_documents"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "supabaseApi": {
+          "id": "fhB6n2al2vbqsaFF",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "6d7773b3-1b79-4bbe-a498-466c633a2b6b",
+      "name": "Embeddings Gemini",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        672,
+        432
+      ],
+      "parameters": {
+        "modelName": "models/gemini-embedding-2"
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "fGNNxW8RSs4r63Bf",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "cd415311-dfa0-4b56-ae97-c6c65b8c3e93",
+      "name": "Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        432
+      ],
+      "parameters": {
+        "dataType": "json",
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "={{ $json.source }}"
+              },
+              {
+                "name": "section",
+                "value": "={{ $json.section }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "df7d3703-eadd-4f51-a7c6-c0ece0d1d827",
+      "name": "Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        880,
+        640
+      ],
+      "parameters": {
+        "chunkSize": 1200,
+        "chunkOverlap": 100
+      }
+    }
+  ],
+  "connections": {
+    "Manual Start": {
+      "main": [
+        [
+          {
+            "node": "Delete Old Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Old Chunks": {
+      "main": [
+        [
+          {
+            "node": "Handbook Sections",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handbook Sections": {
+      "main": [
+        [
+          {
+            "node": "Insert into kb_documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Insert into kb_documents",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Insert into kb_documents",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "description": "FreshCare: loads the FreshBox customer service handbook (Appendix A) into Supabase kb_documents with Gemini embeddings (gemini-embedding-2, 3072 dims). Deletes old chunks with source=freshbox-handbook first."
+  }
+}
